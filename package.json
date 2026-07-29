@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "worker": "tsx src/worker-process/index.ts",
     "seed:judge": "tsx scripts/seed-judge-demo-data.ts",
@@ -13,10 +13,11 @@
     "test:e2e": "tsx scripts/run-e2e-tests.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "prepare": "husky"
+    "prepare": "husky || true",
+    "postinstall": "prisma generate"
   },
   "engines": {
-    "node": "22.16.0"
+    "node": "22.x"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -27,6 +28,7 @@
     "bullmq": "^5.81.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dotenv": "^17.4.2",
     "execa": "^10.0.0",
     "glob": "^13.0.6",
     "ioredis": "^5.11.1",

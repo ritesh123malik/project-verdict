@@ -8,12 +8,65 @@
  * Run: npx tsx scripts/seed-judge-demo-data.ts
  */
 
+import "dotenv/config";
+
 import { prisma } from "../src/lib/db/client";
 
 async function ensurePublicTables() {
-  // Supabase shared projects often can't `prisma db push` (auth ownership / cross-schema FKs).
-  // Bring public Verdict tables up to the current Prisma shape idempotently.
-  const statements = [
+  // Fresh Supabase projects have no Verdict tables; shared DBs may be partially migrated.
+  // Prefer CREATE IF NOT EXISTS matching prisma/schema.prisma, then best-effort ALTERs.
+  const createStatements = [
+    `CREATE TABLE IF NOT EXISTS "User" (
+      "id" TEXT PRIMARY KEY,
+      "supabaseUserId" TEXT NOT NULL UNIQUE,
+      "githubId" TEXT NOT NULL UNIQUE,
+      "login" TEXT NOT NULL UNIQUE,
+      "name" TEXT,
+      "email" TEXT,
+      "avatarUrl" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS "Repository" (
+      "id" TEXT PRIMARY KEY,
+      "userId" TEXT NOT NULL,
+      "githubId" TEXT NOT NULL UNIQUE,
+      "owner" TEXT NOT NULL,
+      "name" TEXT NOT NULL,
+      "fullName" TEXT NOT NULL UNIQUE,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE INDEX IF NOT EXISTS "Repository_userId_idx" ON "Repository"("userId")`,
+    `CREATE TABLE IF NOT EXISTS "PullRequest" (
+      "id" TEXT PRIMARY KEY,
+      "repositoryId" TEXT NOT NULL,
+      "number" INTEGER NOT NULL,
+      "title" TEXT NOT NULL,
+      "body" TEXT,
+      "authorLogin" TEXT NOT NULL,
+      "headSha" TEXT,
+      "baseSha" TEXT,
+      "commitCount" INTEGER,
+      "filesChangedCount" INTEGER,
+      "status" TEXT NOT NULL,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE ("repositoryId", "number")
+    )`,
+    `CREATE INDEX IF NOT EXISTS "PullRequest_repositoryId_idx" ON "PullRequest"("repositoryId")`,
+    `CREATE TABLE IF NOT EXISTS "Claim" (
+      "id" TEXT PRIMARY KEY,
+      "pullRequestId" TEXT NOT NULL,
+      "text" TEXT NOT NULL,
+      "category" TEXT NOT NULL,
+      "filesImplicated" JSONB NOT NULL,
+      "confidence" DOUBLE PRECISION NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'pending_verification',
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE INDEX IF NOT EXISTS "Claim_pullRequestId_idx" ON "Claim"("pullRequestId")`,
     `CREATE TABLE IF NOT EXISTS "VerificationPlan" (
       "id" TEXT PRIMARY KEY,
       "claimId" TEXT NOT NULL,
@@ -41,27 +94,64 @@ async function ensurePublicTables() {
       "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE INDEX IF NOT EXISTS "VerificationCheck_verificationPlanId_idx" ON "VerificationCheck"("verificationPlanId")`,
-    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "verificationCheckId" TEXT`,
-    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "exitCode" INTEGER`,
-    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "stdoutSummary" TEXT`,
-    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "durationMs" INTEGER`,
-    `ALTER TABLE "VerificationRun" ALTER COLUMN "claimId" DROP NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS "VerificationRun" (
+      "id" TEXT PRIMARY KEY,
+      "verificationCheckId" TEXT NOT NULL,
+      "status" TEXT NOT NULL,
+      "result" TEXT,
+      "exitCode" INTEGER,
+      "stdoutSummary" TEXT,
+      "durationMs" INTEGER,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
     `CREATE INDEX IF NOT EXISTS "VerificationRun_verificationCheckId_idx" ON "VerificationRun"("verificationCheckId")`,
-    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "claimId" TEXT`,
-    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "roundNumber" INTEGER`,
-    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "fixRequest" JSONB`,
-    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "resultingVerdictId" TEXT`,
-    `ALTER TABLE "RetryAttempt" ALTER COLUMN "verificationRunId" DROP NOT NULL`,
-    `ALTER TABLE "RetryAttempt" ALTER COLUMN "attemptNumber" DROP NOT NULL`,
-    `ALTER TABLE "TrustScore" ADD COLUMN IF NOT EXISTS "pipelineRunId" TEXT`,
-    `ALTER TABLE "TrustScore" ADD COLUMN IF NOT EXISTS "breakdown" JSONB`,
-    `ALTER TABLE "TrustScore" ALTER COLUMN "pullRequestId" DROP NOT NULL`,
-    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "text" TEXT`,
-    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "category" TEXT`,
-    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "filesImplicated" JSONB`,
-    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "confidence" DOUBLE PRECISION`,
-    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "status" TEXT DEFAULT 'pending_verification'`,
-    `ALTER TABLE "Claim" ALTER COLUMN "content" DROP NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS "RetryAttempt" (
+      "id" TEXT PRIMARY KEY,
+      "claimId" TEXT NOT NULL,
+      "roundNumber" INTEGER NOT NULL,
+      "fixRequest" JSONB NOT NULL,
+      "resultingVerdictId" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE ("claimId", "roundNumber")
+    )`,
+    `CREATE INDEX IF NOT EXISTS "RetryAttempt_claimId_idx" ON "RetryAttempt"("claimId")`,
+    `CREATE TABLE IF NOT EXISTS "CodexFixAttempt" (
+      "id" TEXT PRIMARY KEY,
+      "retryAttemptId" TEXT NOT NULL UNIQUE,
+      "diffProduced" TEXT NOT NULL,
+      "filesModified" JSONB NOT NULL,
+      "reasoningTrace" TEXT,
+      "applied" BOOLEAN NOT NULL DEFAULT false,
+      "applyError" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS "PipelineRun" (
+      "id" TEXT PRIMARY KEY,
+      "pullRequestId" TEXT NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'received',
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE INDEX IF NOT EXISTS "PipelineRun_pullRequestId_idx" ON "PipelineRun"("pullRequestId")`,
+    `CREATE INDEX IF NOT EXISTS "PipelineRun_status_idx" ON "PipelineRun"("status")`,
+    `CREATE TABLE IF NOT EXISTS "TrustScore" (
+      "id" TEXT PRIMARY KEY,
+      "pipelineRunId" TEXT NOT NULL UNIQUE,
+      "score" INTEGER NOT NULL,
+      "breakdown" JSONB NOT NULL,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS "WebhookDelivery" (
+      "deliveryId" TEXT PRIMARY KEY,
+      "event" TEXT NOT NULL,
+      "repoFullName" TEXT,
+      "prNumber" INTEGER,
+      "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "status" TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS "FileChange" (
       "id" TEXT PRIMARY KEY,
       "pullRequestId" TEXT NOT NULL,
@@ -100,16 +190,7 @@ async function ensurePublicTables() {
       "jobId" TEXT,
       "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
-    `CREATE TABLE IF NOT EXISTS "CodexFixAttempt" (
-      "id" TEXT PRIMARY KEY,
-      "retryAttemptId" TEXT NOT NULL UNIQUE,
-      "diffProduced" TEXT NOT NULL,
-      "filesModified" JSONB NOT NULL,
-      "reasoningTrace" TEXT,
-      "applied" BOOLEAN NOT NULL DEFAULT false,
-      "applyError" TEXT,
-      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )`,
+    `CREATE INDEX IF NOT EXISTS "PipelineStateTransition_pipelineRunId_idx" ON "PipelineStateTransition"("pipelineRunId")`,
     `CREATE TABLE IF NOT EXISTS "Verdict" (
       "id" TEXT PRIMARY KEY,
       "claimId" TEXT NOT NULL UNIQUE,
@@ -119,18 +200,41 @@ async function ensurePublicTables() {
       "evidenceReferences" JSONB NOT NULL,
       "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
-    `CREATE TABLE IF NOT EXISTS "WebhookDelivery" (
-      "deliveryId" TEXT PRIMARY KEY,
-      "event" TEXT NOT NULL,
-      "repoFullName" TEXT,
-      "prNumber" INTEGER,
-      "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      "status" TEXT NOT NULL
-    )`,
   ];
 
-  for (const sql of statements) {
+  for (const sql of createStatements) {
     await prisma.$executeRawUnsafe(sql);
+  }
+
+  // Best-effort legacy upgrades (ignore failures on fresh DBs / incompatible old columns)
+  const alterStatements = [
+    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "text" TEXT`,
+    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "category" TEXT`,
+    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "filesImplicated" JSONB`,
+    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "confidence" DOUBLE PRECISION`,
+    `ALTER TABLE "Claim" ADD COLUMN IF NOT EXISTS "status" TEXT DEFAULT 'pending_verification'`,
+    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "verificationCheckId" TEXT`,
+    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "exitCode" INTEGER`,
+    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "stdoutSummary" TEXT`,
+    `ALTER TABLE "VerificationRun" ADD COLUMN IF NOT EXISTS "durationMs" INTEGER`,
+    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "claimId" TEXT`,
+    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "roundNumber" INTEGER`,
+    `ALTER TABLE "RetryAttempt" ADD COLUMN IF NOT EXISTS "fixRequest" JSONB`,
+    `ALTER TABLE "TrustScore" ADD COLUMN IF NOT EXISTS "pipelineRunId" TEXT`,
+    `ALTER TABLE "TrustScore" ADD COLUMN IF NOT EXISTS "breakdown" JSONB`,
+    `ALTER TABLE "PullRequest" ADD COLUMN IF NOT EXISTS "body" TEXT`,
+    `ALTER TABLE "PullRequest" ADD COLUMN IF NOT EXISTS "headSha" TEXT`,
+    `ALTER TABLE "PullRequest" ADD COLUMN IF NOT EXISTS "baseSha" TEXT`,
+    `ALTER TABLE "PullRequest" ADD COLUMN IF NOT EXISTS "commitCount" INTEGER`,
+    `ALTER TABLE "PullRequest" ADD COLUMN IF NOT EXISTS "filesChangedCount" INTEGER`,
+  ];
+
+  for (const sql of alterStatements) {
+    try {
+      await prisma.$executeRawUnsafe(sql);
+    } catch {
+      // ignore legacy alter failures
+    }
   }
 }
 
