@@ -1,0 +1,149 @@
+name: Production CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  # Fast parallel job 1: Typecheck & Linting
+  lint-and-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run ESLint
+        run: npm run lint
+
+  # Fast parallel job 2: Security Vulnerability Scan
+  security-audit:
+    name: Security Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: "npm"
+
+      - name: Run npm Audit
+        run: npm audit --audit-level=high
+
+  # Fast parallel job 3: Unit Testing & Coverage Threshold Enforcement
+  unit-test-coverage:
+    name: Unit Tests & Coverage Enforcer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Unit Tests & Check Coverage Thresholds
+        run: npm run test:coverage
+
+  # Fast parallel job 3: Next.js Production Build Test
+  build-test:
+    name: Production Build Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Next.js Build
+        run: npx next build
+        env:
+          NODE_ENV: production
+          LOG_LEVEL: info
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/verdict
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/verdict
+          REDIS_URL: redis://localhost:6379
+          OPENAI_API_KEY: sk-dummy-key-for-build
+          GITHUB_APP_ID: "12345"
+          GITHUB_APP_PRIVATE_KEY: "dummy-key"
+          GITHUB_WEBHOOK_SECRET: "dummy-secret"
+          GITHUB_CLIENT_ID: "dummy-client-id"
+          GITHUB_CLIENT_SECRET: "dummy-client-secret"
+          SANDBOX_IMAGE: verdict-sandbox
+          SANDBOX_TIMEOUT_MS: "60000"
+
+  # Slower sequential job: Integration & E2E Pipeline Verification
+  integration-test:
+    name: Integration & Worker Tests
+    needs: [lint-and-typecheck, security-audit, unit-test-coverage, build-test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Integration Tests
+        run: npx tsx scripts/test-worker-process.ts
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: info
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/verdict
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/verdict
+          REDIS_URL: redis://localhost:6379
+          OPENAI_API_KEY: sk-dummy-key-for-build
+          GITHUB_APP_ID: "12345"
+          GITHUB_APP_PRIVATE_KEY: "dummy-key"
+          GITHUB_WEBHOOK_SECRET: "dummy-secret"
+          GITHUB_CLIENT_ID: "dummy-client-id"
+          GITHUB_CLIENT_SECRET: "dummy-client-secret"
+          SANDBOX_IMAGE: verdict-sandbox
+          SANDBOX_TIMEOUT_MS: "60000"

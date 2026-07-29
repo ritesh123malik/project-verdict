@@ -1,0 +1,55 @@
+sequenceDiagram
+    autonumber
+    actor GH as GitHub PR Webhook
+    participant Route as POST /api/webhooks/github
+    participant Queue as Upstash Redis BullMQ Queue
+    participant Worker as Render Worker Process
+    participant Extractor as Claim Extraction Agent (LLM)
+    participant Planner as Verification Planner Agent (LLM)
+    participant Host as Docker Engine Host
+    participant Container as Sandbox Container (--network none)
+    participant Repair as Codex Repair Agent (LLM)
+    participant DB as PostgreSQL Database (Supabase RLS)
+    participant Realtime as Supabase Realtime Hub
+
+    GH->>Route: PR Event Payload (opened / synchronize)
+    Route->>Queue: Enqueue Evaluation Job (BullMQ)
+    Queue->>Worker: Dequeue Evaluation Job
+    Worker->>DB: Status: INGESTED
+    
+    Worker->>Extractor: Extract Verifiable Claims & Test Spec
+    Extractor-->>Worker: Structured Claims JSON
+    Worker->>DB: Status: CLAIMS_EXTRACTED
+    
+    Worker->>Planner: Generate Execution Plan
+    Planner-->>Worker: Plan Steps & Commands JSON
+    Worker->>DB: Status: PLAN_GENERATED
+    
+    Worker->>Host: Provision Isolated Container
+    Host->>Container: Run Sandbox Exec (`--network none`)
+    Container-->>Host: Execution Log, Exit Code, Coverage
+    Host-->>Worker: Raw Evidence Bundle
+
+    alt Tests Pass (Clean Happy Path)
+        Worker->>DB: Verdict: CONFIRMED (Status: PASSED)
+        Worker->>DB: Compute Trust Score (0 - 100)
+    else Tests Fail (Retry & Codex Repair Loop-back)
+        Worker->>DB: Verdict: CONTRADICTED (Attempt 1 Failed)
+        loop Autonomous Codex Repair Loop (Round 1 to 3)
+            Worker->>Repair: Invoke Codex Repair Agent (Diff Patch)
+            Repair-->>Worker: Proposed Fix Patch
+            Worker->>Host: Re-run Sandboxed Verification Container
+            Host->>Container: Run Sandbox Exec (`--network none`)
+            Container-->>Host: Re-verification Evidence Bundle
+        end
+        alt Fixed on Retry
+            Worker->>DB: Verdict: REPAIRED (Status: REPAIRED_BY_CODEX)
+            Worker->>DB: Compute Trust Score (Penalized for Retries)
+        else Retry Cap Exhausted
+            Worker->>DB: Verdict: EXHAUSTED (Status: FAILED)
+            Worker->>DB: Compute Trust Score (Low Score)
+        end
+    end
+
+    DB->>Realtime: Trigger PostgreSQL Broadcast Event
+    Realtime-->>GH: Real-time UI Stream Update

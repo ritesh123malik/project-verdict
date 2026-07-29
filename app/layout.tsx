@@ -8,10 +8,9 @@ import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
-export const metadata: Metadata = {
-  title: "Verdict",
-  description: "Autonomous AI evaluation for pull requests.",
-};
+import { siteMetadata } from "@/src/lib/seo";
+
+export const metadata: Metadata = siteMetadata;
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

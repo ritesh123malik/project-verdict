@@ -39,10 +39,15 @@ Use `async`/`await` for asynchronous control flow. Return or await every promise
 
 ## Errors
 
-Expected failures must use the project's typed error/result convention when it is introduced in Prompt 17. At boundaries, validate unknown input, preserve useful cause/context, and handle the failure deliberately; do not swallow errors or use exceptions for ordinary branching.
+All expected and unexpected errors in application code must be thrown as a subclass of `AppError` (defined in `src/lib/errors.ts`) or handled using the standardized wrapper.
 
-- Good: `const result = await verifyPullRequest(input); if (!result.ok) return toRouteResponse(result.error);`.
-- Bad: `try { await verifyPullRequest(input); } catch { return null; }`.
+- **API Routes:** Must be wrapped in `withErrorHandler` from `src/lib/api-error-handler.ts`. This ensures all unhandled throws are logged via `logger` with context and returned to the client as structurally consistent JSON (e.g., `{ "error": { "code": "NOT_FOUND", "message": "..." } }`) without leaking stack traces.
+- **Error Boundaries:** Next.js client error boundaries (e.g. `app/error.tsx`, `app/(dashboard)/error.tsx`) must provide a fallback UI with an accessible `role="alert"` and an option to recover or retry.
+- **Logging & Swallowing:** Never swallow an error silently. Every catch block must either recover fully, rethrow as a typed `AppError`, or log the error via `logger.error` before gracefully degrading.
+
+- Good: `throw new NotFoundError("User not found");`
+- Bad: `throw new Error("User not found");` (Returns 500 without specificity)
+- Bad: `try { await doWork(); } catch { return null; }` (Swallows error completely)
 
 ## TypeScript strictness
 
@@ -57,6 +62,13 @@ Comments explain why a non-obvious choice, constraint, or trade-off exists; they
 
 - Good: `// GitHub retries webhook delivery, so this key makes processing idempotent.`
 - Bad: `// Process the webhook.` immediately above `processWebhook(event)`.
+
+## Logging
+
+Do not use raw `console.log`, `console.error`, `console.warn`, or `console.info` in application code. Always use the structured logger imported from `src/lib/logger.ts`, which requires a context string to trace the log to its emitting module and supports `LOG_LEVEL` environment-driven filtering.
+
+- Good: `logger.info("github-webhook", "Received pull_request event", { pr: payload.number });`
+- Bad: `console.log("Got webhook payload", payload);`
 
 ## Security and untrusted input
 

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="100%" height="100%">
+  <style>
+    .bg { fill: #0b0f19; }
+    .box { fill: #111827; stroke: #374151; stroke-width: 2; rx: 8; }
+    .security-box { fill: #064e3b; stroke: #10b981; stroke-width: 2; rx: 8; }
+    .llm-box { fill: #311b92; stroke: #7c4dff; stroke-width: 2; rx: 8; }
+    .node { fill: #1f2937; stroke: #4b5563; stroke-width: 1.5; rx: 6; }
+    .text-title { fill: #f9fafb; font-family: system-ui, sans-serif; font-size: 16px; font-weight: bold; }
+    .text-node { fill: #e5e7eb; font-family: system-ui, sans-serif; font-size: 13px; }
+    .text-sub { fill: #9ca3af; font-family: system-ui, sans-serif; font-size: 11px; }
+    .arrow { stroke: #60a5fa; stroke-width: 2; marker-end: url(#arrowhead); fill: none; }
+    .dashed-arrow { stroke: #ef4444; stroke-width: 2; stroke-dasharray: 4,4; fill: none; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#60a5fa" />
+    </marker>
+  </defs>
+
+  <rect width="1000" height="650" class="bg" />
+
+  <!-- LLM Agent Boundary (No Direct System Access) -->
+  <rect x="40" y="40" width="420" height="570" class="llm-box" />
+  <text x="60" y="75" class="text-title">LLM Agent Layer (OpenAI gpt-4o)</text>
+  <text x="60" y="95" class="text-sub">Strictly Scoped • Zero Direct Execution Rights</text>
+
+  <rect x="70" y="120" width="360" height="110" class="node" />
+  <text x="90" y="150" class="text-node">1. Claim Extraction Agent</text>
+  <text x="90" y="170" class="text-sub">Prompt: Extract JSON claims from PR diff</text>
+  <text x="90" y="190" class="text-sub">Tool Access: None (Read-only prompt response)</text>
+
+  <rect x="70" y="260" width="360" height="110" class="node" />
+  <text x="90" y="290" class="text-node">2. Verification Planner Agent</text>
+  <text x="90" y="310" class="text-sub">Prompt: Generate execution steps &amp; commands</text>
+  <text x="90" y="330" class="text-sub">Tool Access: None (Deterministic JSON output)</text>
+
+  <rect x="70" y="400" width="360" height="170" class="node" />
+  <text x="90" y="430" class="text-node">3. Codex Repair Agent</text>
+  <text x="90" y="450" class="text-sub">Prompt: Generate targeted fix diff patch</text>
+  <text x="90" y="470" class="text-sub">Tool Access: None (Proposes patch back to Orchestrator)</text>
+  <text x="90" y="495" class="text-sub" fill="#f87171">⛔ CANNOT trigger Docker container directly</text>
+  <text x="90" y="515" class="text-sub" fill="#f87171">⛔ CANNOT modify DB rows directly</text>
+
+  <!-- Worker Orchestrator & Security Control Boundary -->
+  <rect x="520" y="40" width="440" height="570" class="security-box" />
+  <text x="540" y="75" class="text-title">Worker Process Security Boundary</text>
+  <text x="540" y="95" class="text-sub">Deterministic Control • Environment Isolation</text>
+
+  <rect x="550" y="120" width="380" height="120" class="node" />
+  <text x="570" y="150" class="text-node">Pipeline State Machine Guard</text>
+  <text x="570" y="170" class="text-sub">Validates all state transitions &amp; schema inputs</text>
+  <text x="570" y="190" class="text-sub">Sole authority to invoke sandboxed test execution</text>
+
+  <rect x="550" y="280" width="380" height="290" class="node" />
+  <text x="570" y="310" class="text-node">verdict-sandbox:latest Container</text>
+  <text x="570" y="340" class="text-sub" fill="#34d399">🔒 Security Feature 1: --network none (Zero Network Access)</text>
+  <text x="570" y="370" class="text-sub" fill="#34d399">🔒 Security Feature 2: non-root user (sandboxuser UID 10001)</text>
+  <text x="570" y="400" class="text-sub" fill="#34d399">🔒 Security Feature 3: Read-only rootfs + /tmp tmpfs</text>
+  <text x="570" y="430" class="text-sub" fill="#34d399">🔒 Security Feature 4: Hard CPU / Memory limits (2 CPU / 2GB RAM)</text>
+  <text x="570" y="460" class="text-sub" fill="#34d399">🔒 Security Feature 5: Hard Execution Timeout (120s kill)</text>
+
+  <!-- Arrows -->
+  <path d="M 430 175 L 550 175" class="arrow" />
+  <path d="M 430 315 L 550 195" class="arrow" />
+  <path d="M 430 485 L 550 215" class="arrow" />
+  <path d="M 740 240 L 740 280" class="arrow" />
+</svg>

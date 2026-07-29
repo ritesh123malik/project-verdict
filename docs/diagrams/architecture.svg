@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="100%" height="100%">
+  <style>
+    .bg { fill: #0b0f19; }
+    .box { fill: #111827; stroke: #374151; stroke-width: 2; rx: 8; }
+    .node { fill: #1f2937; stroke: #4b5563; stroke-width: 1.5; rx: 6; }
+    .text-title { fill: #f9fafb; font-family: system-ui, sans-serif; font-size: 16px; font-weight: bold; }
+    .text-node { fill: #e5e7eb; font-family: system-ui, sans-serif; font-size: 13px; }
+    .text-sub { fill: #9ca3af; font-family: system-ui, sans-serif; font-size: 11px; }
+    .arrow { stroke: #60a5fa; stroke-width: 2; marker-end: url(#arrowhead); fill: none; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#60a5fa" />
+    </marker>
+  </defs>
+
+  <rect width="1000" height="700" class="bg" />
+
+  <!-- GitHub -->
+  <rect x="40" y="40" width="260" height="140" class="box" />
+  <text x="60" y="70" class="text-title">GitHub Platform</text>
+  <rect x="60" y="90" width="220" height="70" class="node" />
+  <text x="75" y="115" class="text-node">GitHub App / Webhooks</text>
+  <text x="75" y="135" class="text-sub">Pull Request Events &amp; Diff Patches</text>
+
+  <!-- Vercel -->
+  <rect x="370" y="40" width="260" height="260" class="box" />
+  <text x="390" y="70" class="text-title">Vercel Web Application</text>
+  <rect x="390" y="90" width="220" height="60" class="node" />
+  <text x="405" y="115" class="text-node">Next.js 15 App Router</text>
+  <text x="405" y="135" class="text-sub">Server Components &amp; React 19</text>
+  <rect x="390" y="165" width="220" height="60" class="node" />
+  <text x="405" y="190" class="text-node">API Route Handlers</text>
+  <text x="405" y="210" class="text-sub">Webhooks, Search, Health, Auth</text>
+  <rect x="390" y="235" width="220" height="55" class="node" />
+  <text x="405" y="260" class="text-node">Supabase Realtime Nav</text>
+
+  <!-- OpenAI -->
+  <rect x="700" y="40" width="260" height="140" class="box" />
+  <text x="720" y="70" class="text-title">OpenAI API Platform</text>
+  <rect x="720" y="90" width="220" height="70" class="node" />
+  <text x="735" y="115" class="text-node">gpt-4o-2024-08-06 Model</text>
+  <text x="735" y="135" class="text-sub">Claims, Plans, Scoring &amp; Repair</text>
+
+  <!-- Render Worker -->
+  <rect x="40" y="240" width="260" height="220" class="box" />
+  <text x="60" y="270" class="text-title">Render Worker Host</text>
+  <rect x="60" y="290" width="220" height="70" class="node" />
+  <text x="75" y="315" class="text-node">BullMQ Async Worker</text>
+  <text x="75" y="335" class="text-sub">npm run worker process</text>
+  <rect x="60" y="375" width="220" height="65" class="node" />
+  <text x="75" y="400" class="text-node">Pipeline State Machine</text>
+  <text x="75" y="420" class="text-sub">Transitions &amp; Audit Logging</text>
+
+  <!-- Docker Sandbox -->
+  <rect x="40" y="490" width="260" height="170" class="box" />
+  <text x="60" y="520" class="text-title">Worker Docker Host</text>
+  <rect x="60" y="540" width="220" height="100" class="node" />
+  <text x="75" y="570" class="text-node">verdict-sandbox:latest</text>
+  <text x="75" y="590" class="text-sub">--network none Isolation</text>
+  <text x="75" y="610" class="text-sub">Non-root sandboxuser</text>
+
+  <!-- Supabase -->
+  <rect x="370" y="340" width="260" height="320" class="box" />
+  <text x="390" y="370" class="text-title">Supabase Managed Cloud</text>
+  <rect x="390" y="390" width="220" height="70" class="node" />
+  <text x="405" y="415" class="text-node">PostgreSQL Database</text>
+  <text x="405" y="435" class="text-sub">Row Level Security (RLS) Enforced</text>
+  <rect x="390" y="475" width="220" height="70" class="node" />
+  <text x="405" y="500" class="text-node">Supabase Auth &amp; OAuth</text>
+  <text x="405" y="520" class="text-sub">AES-256 Token Encryption</text>
+  <rect x="390" y="560" width="220" height="70" class="node" />
+  <text x="405" y="585" class="text-node">Supabase Realtime Channel</text>
+  <text x="405" y="605" class="text-sub">PostgreSQL Changes Broadcast</text>
+
+  <!-- Upstash Redis -->
+  <rect x="700" y="240" width="260" height="420" class="box" />
+  <text x="720" y="270" class="text-title">Upstash Managed Redis</text>
+  <rect x="720" y="290" width="220" height="110" class="node" />
+  <text x="735" y="315" class="text-node">BullMQ Job Queues</text>
+  <text x="735" y="335" class="text-sub">`sandbox-execution` queue</text>
+  <text x="735" y="355" class="text-sub">`claim-extraction` queue</text>
+  <text x="735" y="375" class="text-sub">Job auto-removal policy</text>
+  <rect x="720" y="415" width="220" height="100" class="node" />
+  <text x="735" y="440" class="text-node">Sliding Rate Limiter</text>
+  <text x="735" y="460" class="text-sub">`rate-limit:*` (60s TTL)</text>
+  <text x="735" y="480" class="text-sub">HTTP 429 Retry-After</text>
+  <rect x="720" y="530" width="220" height="110" class="node" />
+  <text x="735" y="555" class="text-node">Sliding Query Cache</text>
+  <text x="735" y="575" class="text-sub">`telemetry:*` (60s TTL)</text>
+  <text x="735" y="595" class="text-sub">96% Latency Reduction</text>
+
+  <!-- Arrows -->
+  <path d="M 300 110 L 370 110" class="arrow" />
+  <path d="M 500 225 L 500 340" class="arrow" />
+  <path d="M 300 330 L 370 330" class="arrow" style="display:none;" />
+  <path d="M 300 350 L 700 350" class="arrow" />
+  <path d="M 300 310 L 700 110" class="arrow" />
+  <path d="M 170 460 L 170 490" class="arrow" />
+  <path d="M 300 410 L 370 410" class="arrow" />
+</svg>

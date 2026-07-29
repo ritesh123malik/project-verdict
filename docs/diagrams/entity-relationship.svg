@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 680" width="100%" height="100%">
+  <style>
+    .bg { fill: #0b0f19; }
+    .box { fill: #111827; stroke: #374151; stroke-width: 2; rx: 8; }
+    .node { fill: #1f2937; stroke: #4b5563; stroke-width: 1.5; rx: 6; }
+    .text-title { fill: #f9fafb; font-family: system-ui, sans-serif; font-size: 16px; font-weight: bold; }
+    .text-node { fill: #60a5fa; font-family: system-ui, sans-serif; font-size: 14px; font-weight: bold; }
+    .text-field { fill: #e5e7eb; font-family: monospace; font-size: 11px; }
+    .text-sub { fill: #9ca3af; font-family: system-ui, sans-serif; font-size: 11px; }
+    .arrow { stroke: #60a5fa; stroke-width: 1.5; fill: none; }
+  </style>
+
+  <rect width="1000" height="680" class="bg" />
+
+  <!-- Title -->
+  <text x="40" y="35" class="text-title">Verdict — Consolidated Entity Relationship Diagram (Prisma PostgreSQL Schema)</text>
+
+  <!-- User Model -->
+  <rect x="40" y="60" width="200" height="150" class="node" />
+  <text x="55" y="85" class="text-node">User</text>
+  <text x="55" y="105" class="text-field">id: String (PK)</text>
+  <text x="55" y="125" class="text-field">supabaseUserId: String (UK)</text>
+  <text x="55" y="145" class="text-field">githubId: String (UK)</text>
+  <text x="55" y="165" class="text-field">login: String (UK)</text>
+  <text x="55" y="185" class="text-field">email: String</text>
+
+  <!-- Repository Model -->
+  <rect x="280" y="60" width="200" height="150" class="node" />
+  <text x="295" y="85" class="text-node">Repository</text>
+  <text x="295" y="105" class="text-field">id: String (PK)</text>
+  <text x="295" y="125" class="text-field">userId: String (FK)</text>
+  <text x="295" y="145" class="text-field">fullName: String (UK)</text>
+  <text x="295" y="165" class="text-field">owner: String</text>
+  <text x="295" y="185" class="text-field">name: String</text>
+
+  <!-- PullRequest Model -->
+  <rect x="520" y="60" width="200" height="160" class="node" />
+  <text x="535" y="85" class="text-node">PullRequest</text>
+  <text x="535" y="105" class="text-field">id: String (PK)</text>
+  <text x="535" y="125" class="text-field">repositoryId: String (FK)</text>
+  <text x="535" y="145" class="text-field">number: Int</text>
+  <text x="535" y="165" class="text-field">title: String</text>
+  <text x="535" y="185" class="text-field">status: String</text>
+  <text x="535" y="205" class="text-field">authorLogin: String</text>
+
+  <!-- PipelineRun & TrustScore -->
+  <rect x="760" y="60" width="200" height="110" class="node" />
+  <text x="775" y="85" class="text-node">PipelineRun</text>
+  <text x="775" y="105" class="text-field">id: String (PK)</text>
+  <text x="775" y="125" class="text-field">pullRequestId: String (FK)</text>
+  <text x="775" y="145" class="text-field">status: String</text>
+
+  <rect x="760" y="190" width="200" height="100" class="node" />
+  <text x="775" y="215" class="text-node">TrustScore</text>
+  <text x="775" y="235" class="text-field">id: String (PK)</text>
+  <text x="775" y="255" class="text-field">pipelineRunId: String (FK_UK)</text>
+  <text x="775" y="275" class="text-field">score: Int (0 - 100)</text>
+
+  <!-- Claim Model -->
+  <rect x="280" y="260" width="200" height="160" class="node" />
+  <text x="295" y="285" class="text-node">Claim</text>
+  <text x="295" y="305" class="text-field">id: String (PK)</text>
+  <text x="295" y="325" class="text-field">pullRequestId: String (FK)</text>
+  <text x="295" y="345" class="text-field">text: String</text>
+  <text x="295" y="365" class="text-field">category: String</text>
+  <text x="295" y="385" class="text-field">confidence: Float</text>
+  <text x="295" y="405" class="text-field">status: String</text>
+
+  <!-- Verdict Model -->
+  <rect x="40" y="260" width="200" height="140" class="node" />
+  <text x="55" y="285" class="text-node">Verdict</text>
+  <text x="55" y="305" class="text-field">id: String (PK)</text>
+  <text x="55" y="325" class="text-field">claimId: String (FK_UK)</text>
+  <text x="55" y="345" class="text-field">verdict: String</text>
+  <text x="55" y="365" class="text-field">confidence: Float</text>
+
+  <!-- VerificationPlan & Check -->
+  <rect x="520" y="260" width="200" height="100" class="node" />
+  <text x="535" y="285" class="text-node">VerificationPlan</text>
+  <text x="535" y="305" class="text-field">id: String (PK)</text>
+  <text x="535" y="325" class="text-field">claimId: String (FK)</text>
+  <text x="535" y="345" class="text-field">status: String</text>
+
+  <rect x="520" y="380" width="200" height="120" class="node" />
+  <text x="535" y="405" class="text-node">VerificationCheck</text>
+  <text x="535" y="425" class="text-field">id: String (PK)</text>
+  <text x="535" y="445" class="text-field">verificationPlanId: String (FK)</text>
+  <text x="535" y="465" class="text-field">type: String</text>
+  <text x="535" y="485" class="text-field">status: String</text>
+
+  <!-- Retry & Codex Fix -->
+  <rect x="280" y="450" width="200" height="110" class="node" />
+  <text x="295" y="475" class="text-node">RetryAttempt</text>
+  <text x="295" y="495" class="text-field">id: String (PK)</text>
+  <text x="295" y="515" class="text-field">claimId: String (FK)</text>
+  <text x="295" y="535" class="text-field">roundNumber: Int</text>
+
+  <rect x="40" y="450" width="200" height="130" class="node" />
+  <text x="55" y="475" class="text-node">CodexFixAttempt</text>
+  <text x="55" y="495" class="text-field">id: String (PK)</text>
+  <text x="55" y="515" class="text-field">retryAttemptId: String (FK_UK)</text>
+  <text x="55" y="535" class="text-field">diffProduced: String</text>
+  <text x="55" y="555" class="text-field">applied: Boolean</text>
+
+  <!-- Telemetry Models Box -->
+  <rect x="760" y="310" width="200" height="350" class="box" />
+  <text x="775" y="335" class="text-title">Telemetry Models</text>
+
+  <rect x="775" y="350" width="170" height="85" class="node" />
+  <text x="790" y="375" class="text-node">AgentCall</text>
+  <text x="790" y="395" class="text-field">agentName, promptTokens</text>
+  <text x="790" y="415" class="text-field">completionTokens, latency</text>
+
+  <rect x="775" y="450" width="170" height="85" class="node" />
+  <text x="790" y="475" class="text-node">ToolCallLog</text>
+  <text x="790" y="495" class="text-field">toolName, arguments</text>
+  <text x="790" y="515" class="text-field">pipelineRunId, result</text>
+
+  <rect x="775" y="550" width="170" height="90" class="node" />
+  <text x="790" y="575" class="text-node">WebhookDelivery</text>
+  <text x="790" y="595" class="text-field">deliveryId (PK), event</text>
+  <text x="790" y="615" class="text-field">repoFullName, prNumber</text>
+
+  <!-- Arrows -->
+  <line x1="240" y1="135" x2="280" y2="135" class="arrow" />
+  <line x1="480" y1="135" x2="520" y2="135" class="arrow" />
+  <line x1="720" y1="115" x2="760" y2="115" class="arrow" />
+  <line x1="860" y1="170" x2="860" y2="190" class="arrow" />
+  <line x1="620" y1="220" x2="380" y2="260" class="arrow" />
+  <line x1="280" y1="330" x2="240" y2="330" class="arrow" />
+  <line x1="480" y1="310" x2="520" y2="310" class="arrow" />
+  <line x1="620" y1="360" x2="620" y2="380" class="arrow" />
+  <line x1="380" y1="420" x2="380" y2="450" class="arrow" />
+  <line x1="280" y1="500" x2="240" y2="500" class="arrow" />
+</svg>

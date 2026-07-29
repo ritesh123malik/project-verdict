@@ -1,0 +1,62 @@
+graph TD
+    subgraph GitHub ["GitHub Platform"]
+        GH_App["GitHub App / Webhooks"]
+        GH_PR["Pull Request Code & Diffs"]
+    end
+
+    subgraph Vercel ["Vercel Production Edge Hosting"]
+        Next_App["Next.js 15 Web App (App Router)"]
+        Webhook_Route["POST /api/webhooks/github"]
+        Search_API["GET /api/search (Rate-Limited)"]
+        Health_API["GET /api/health Probes"]
+        Realtime_Nav["Supabase Realtime Nav & Notifications"]
+    end
+
+    subgraph Worker_Host ["Render Worker Host"]
+        Worker_Process["BullMQ Async Worker Process"]
+        State_Machine["Pipeline State Machine"]
+    end
+
+    subgraph Sandbox_Host ["Worker Docker Host"]
+        Docker_Engine["Docker Engine"]
+        Sandbox_Container["verdict-sandbox:latest (--network none)"]
+    end
+
+    subgraph Supabase ["Supabase Managed Cloud"]
+        Postgres_DB[("PostgreSQL Database (RLS Enforced)")]
+        Supabase_Auth["Supabase Auth (GitHub OAuth)"]
+        Realtime_Hub["Supabase Realtime Channel Broker"]
+    end
+
+    subgraph Redis_Cloud ["Upstash Redis Cluster"]
+        Redis_Queue["BullMQ Job Queues & Rate Limit Storage"]
+        Redis_Cache["60s Sliding Query Cache"]
+    end
+
+    subgraph OpenAI_Cloud ["OpenAI API Platform"]
+        GPT4o_Model["gpt-4o-2024-08-06 Model"]
+    end
+
+    %% Webhook & Enqueue Flow
+    GH_App -->|1. Webhook Payload| Webhook_Route
+    Webhook_Route -->|2. Enqueue Evaluation Job| Redis_Queue
+    
+    %% Worker Processing & Docker Execution
+    Worker_Process -->|3. Consume Job| Redis_Queue
+    Worker_Process -->|4. LLM Claim Extraction| GPT4o_Model
+    Worker_Process -->|5. Spin Up Container| Docker_Engine
+    Docker_Engine -->|6. Execute Tests| Sandbox_Container
+    Worker_Process -->|7. Codex Code Repair Loop| GPT4o_Model
+
+    %% State Persistence & Realtime Streams
+    Worker_Process -->|8. Persist State & Trust Score| Postgres_DB
+    Postgres_DB -->|9. Trigger Realtime Event| Realtime_Hub
+    Realtime_Hub -->|10. Stream Update| Realtime_Nav
+
+    %% Web App User Interactions
+    Next_App -->|Read RLS Data| Postgres_DB
+    Next_App -->|Session Auth| Supabase_Auth
+    Search_API -->|Rate Limit Counter| Redis_Queue
+    Next_App -->|Cache Lookup| Redis_Cache
+    Health_API -->|Probe Ping| Postgres_DB
+    Health_API -->|Probe Ping| Redis_Queue

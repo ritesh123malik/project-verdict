@@ -1,0 +1,346 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  // Only manage the app schema. Supabase owns `auth`; including it breaks `prisma db push`.
+  schemas   = ["public"]
+}
+
+model User {
+  id             String  @id @default(cuid())
+  supabaseUserId String  @unique // References Supabase auth.users(id)
+  githubId       String  @unique
+  login          String  @unique
+  name           String?
+  email          String?
+  avatarUrl      String?
+
+  // Relations
+  repositories Repository[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // TODO(Prompt 11): OAuth token storage to be handled securely here later
+  @@schema("public")
+}
+
+model Repository {
+  id       String @id @default(cuid())
+  userId   String
+  githubId String @unique
+  owner    String
+  name     String
+  fullName String @unique
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Relations
+  pullRequests PullRequest[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@schema("public")
+}
+
+model PullRequest {
+  id                String  @id @default(cuid())
+  // A PR strictly belongs to a Repository. Cascading delete makes sense: if the repository is removed, its PRs should be removed.
+  repositoryId      String
+  number            Int
+  title             String
+  body              String?
+  authorLogin       String
+  headSha           String?
+  baseSha           String?
+  commitCount       Int?
+  filesChangedCount Int?
+  status            String
+
+  repository  Repository   @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  fileChanges FileChange[]
+
+  // Relations
+  claims       Claim[]
+  pipelineRuns PipelineRun[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([repositoryId, number])
+  // Index for querying PRs by repository
+  @@index([repositoryId])
+  @@schema("public")
+}
+
+model Claim {
+  id              String @id @default(cuid())
+  // A Claim strictly belongs to a PR. Cascading delete ensures we don't leave orphaned claims if a PR is deleted.
+  pullRequestId   String
+  text            String
+  category        String // "bugfix", "feature", "test", "refactor", "performance", "other"
+  filesImplicated Json
+  confidence      Float
+  status          String @default("pending_verification")
+
+  pullRequest PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  // Relations
+  verificationPlans VerificationPlan[]
+  verdict           Verdict?
+  retryAttempts     RetryAttempt[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Index for quickly finding all claims of a given PR
+  @@index([pullRequestId])
+  @@schema("public")
+}
+
+model VerificationPlan {
+  id      String @id @default(cuid())
+  claimId String
+  status  String @default("pending")
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  checks VerificationCheck[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([claimId])
+  @@schema("public")
+}
+
+model VerificationCheck {
+  id                 String @id @default(cuid())
+  verificationPlanId String
+  type               String
+  target             String
+  rationale          String
+  status             String @default("pending")
+
+  passedCount      Int?
+  failedCount      Int?
+  failingTestNames Json?
+
+  coverageFiles       Json?
+  coveragePercentages Json?
+
+  lintErrorCount   Int?
+  lintWarningCount Int?
+  lintIssues       Json?
+
+  plan             VerificationPlan  @relation(fields: [verificationPlanId], references: [id], onDelete: Cascade)
+  verificationRuns VerificationRun[]
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([verificationPlanId])
+  @@schema("public")
+}
+
+model VerificationRun {
+  id                  String  @id @default(cuid())
+  verificationCheckId String
+  status              String
+  result              String?
+  exitCode            Int?
+  stdoutSummary       String?
+  durationMs          Int?
+
+  check VerificationCheck @relation(fields: [verificationCheckId], references: [id], onDelete: Cascade)
+
+  // Relations
+  // retryAttempts moved to Claim-level
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([verificationCheckId])
+  @@schema("public")
+}
+
+model RetryAttempt {
+  id                 String  @id @default(cuid())
+  // A RetryAttempt belongs to a Claim now, tracking high-level loop
+  claimId            String
+  roundNumber        Int
+  fixRequest         Json
+  resultingVerdictId String?
+
+  claim           Claim            @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  codexFixAttempt CodexFixAttempt?
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Index & unique constraint for claim retry rounds
+  @@unique([claimId, roundNumber])
+  @@index([claimId])
+  @@schema("public")
+}
+
+/// Persists the concrete artifact produced by Codex for each retry round.
+/// The diffProduced field is the primary audit/demo evidence that Codex
+/// genuinely modified code — it must never be omitted, even on failure.
+model CodexFixAttempt {
+  id             String  @id @default(cuid())
+  retryAttemptId String  @unique
+  diffProduced   String // Raw unified diff, capped at 65536 chars defensively
+  filesModified  Json // String[] of relative paths touched
+  reasoningTrace String? // Model's chain-of-thought if exposed by the API
+  applied        Boolean @default(false)
+  applyError     String? // Set when the diff could not be applied cleanly
+
+  retryAttempt RetryAttempt @relation(fields: [retryAttemptId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@schema("public")
+}
+
+model TrustScore {
+  id            String @id @default(cuid())
+  // A TrustScore strictly belongs to a single PipelineRun.
+  pipelineRunId String @unique
+  score         Int
+  breakdown     Json
+
+  pipelineRun PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model PipelineRun {
+  id            String @id @default(cuid())
+  pullRequestId String
+  status        String @default("received")
+
+  // Relations
+  pullRequest      PullRequest               @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  stateTransitions PipelineStateTransition[]
+  trustScore       TrustScore?
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pullRequestId])
+  @@index([status])
+  @@index([pullRequestId, status])
+  @@schema("public")
+}
+
+model WebhookDelivery {
+  deliveryId   String   @id
+  event        String
+  repoFullName String?
+  prNumber     Int?
+  receivedAt   DateTime @default(now())
+  status       String
+
+  @@index([receivedAt])
+  @@schema("public")
+}
+
+model FileChange {
+  id            String      @id @default(cuid())
+  pullRequest   PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  pullRequestId String
+  path          String
+  status        String // "added", "modified", "deleted", "renamed", "binary"
+  additions     Int
+  deletions     Int
+
+  @@index([pullRequestId])
+  @@index([path])
+  @@schema("public")
+}
+
+model AgentCall {
+  id               String  @id @default(cuid())
+  agentName        String
+  pipelineStage    String
+  promptTokens     Int
+  completionTokens Int
+  latencyMs        Int
+  model            String
+  success          Boolean
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([agentName])
+  @@index([createdAt])
+  @@schema("public")
+}
+
+model ToolCallLog {
+  id            String  @id @default(cuid())
+  agentName     String
+  toolName      String
+  arguments     Json
+  result        Json?
+  pipelineRunId String?
+
+  // Explicit timestamps
+  createdAt DateTime @default(now())
+
+  @@index([pipelineRunId])
+  @@index([createdAt])
+  @@schema("public")
+}
+
+model PipelineStateTransition {
+  id            String  @id @default(cuid())
+  pipelineRunId String
+  fromState     String
+  toState       String
+  jobId         String?
+
+  pipelineRun PipelineRun @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([pipelineRunId])
+  @@schema("public")
+}
+
+model Verdict {
+  id                 String @id @default(cuid())
+  claimId            String @unique
+  verdict            String // "confirmed", "contradicted", "unverified"
+  confidence         Float
+  explanation        String
+  evidenceReferences Json
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@schema("public")
+}

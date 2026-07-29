@@ -1,0 +1,135 @@
+erDiagram
+    User ||--o{ Repository : owns
+    Repository ||--o{ PullRequest : contains
+    PullRequest ||--o{ FileChange : tracks
+    PullRequest ||--o{ Claim : extracts
+    PullRequest ||--o{ PipelineRun : triggers
+    
+    Claim ||--o{ VerificationPlan : defines
+    Claim ||--o| Verdict : receives
+    Claim ||--o{ RetryAttempt : executes
+
+    VerificationPlan ||--o{ VerificationCheck : contains
+    VerificationCheck ||--o{ VerificationRun : performs
+
+    RetryAttempt ||--o| CodexFixAttempt : produces
+    
+    PipelineRun ||--o| TrustScore : calculates
+    PipelineRun ||--o{ PipelineStateTransition : logs
+
+    User {
+        string id PK
+        string supabaseUserId UK
+        string githubId UK
+        string login UK
+        string name
+        string email
+    }
+
+    Repository {
+        string id PK
+        string userId FK
+        string fullName UK
+        string owner
+        string name
+    }
+
+    PullRequest {
+        string id PK
+        string repositoryId FK
+        int number
+        string title
+        string status
+    }
+
+    Claim {
+        string id PK
+        string pullRequestId FK
+        string text
+        string category
+        float confidence
+        string status
+    }
+
+    VerificationPlan {
+        string id PK
+        string claimId FK
+        string status
+    }
+
+    VerificationCheck {
+        string id PK
+        string verificationPlanId FK
+        string type
+        string target
+        string status
+    }
+
+    VerificationRun {
+        string id PK
+        string verificationCheckId FK
+        string status
+        int exitCode
+    }
+
+    RetryAttempt {
+        string id PK
+        string claimId FK
+        int roundNumber
+        json fixRequest
+    }
+
+    CodexFixAttempt {
+        string id PK
+        string retryAttemptId FK_UK
+        string diffProduced
+        boolean applied
+    }
+
+    Verdict {
+        string id PK
+        string claimId FK_UK
+        string verdict
+        float confidence
+    }
+
+    PipelineRun {
+        string id PK
+        string pullRequestId FK
+        string status
+    }
+
+    TrustScore {
+        string id PK
+        string pipelineRunId FK_UK
+        int score
+        json breakdown
+    }
+
+    FileChange {
+        string id PK
+        string pullRequestId FK
+        string path
+        string status
+    }
+
+    AgentCall {
+        string id PK
+        string agentName
+        string pipelineStage
+        int promptTokens
+        int completionTokens
+    }
+
+    ToolCallLog {
+        string id PK
+        string agentName
+        string toolName
+        string pipelineRunId
+    }
+
+    WebhookDelivery {
+        string deliveryId PK
+        string event
+        string status
+    }

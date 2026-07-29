@@ -1,0 +1,8 @@
+node_modules
+.next
+dist
+docker
+components.json
+next-env.d.ts
+pnpm-lock.yaml
+package-lock.json

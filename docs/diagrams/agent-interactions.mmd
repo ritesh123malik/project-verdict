@@ -1,0 +1,38 @@
+graph TD
+    subgraph Host_Control ["Worker Process & Security Boundary"]
+        Orchestrator["Worker Pipeline Orchestrator"]
+        State_Guard["Deterministic State Machine Guard"]
+        Docker_API["Docker Engine Socket Interface"]
+    end
+
+    subgraph LLM_Agents ["LLM Agent Layer (OpenAI gpt-4o)"]
+        Claim_Extractor["Claim Extraction Agent (Read-Only Prompt)"]
+        Plan_Generator["Verification Plan Agent (Read-Only Prompt)"]
+        Repair_Agent["Codex Repair Agent (Patch Generation Only)"]
+    end
+
+    subgraph Isolated_Sandbox ["Isolated Docker Sandbox Environment"]
+        Container["verdict-sandbox:latest"]
+        Net_Guard["--network none (Zero External Network)"]
+        User_Guard["non-root sandboxuser (UID 10001)"]
+    end
+
+    %% Security Boundaries & Strict Tool Limits
+    Orchestrator -->|1. Transmit PR Diff| Claim_Extractor
+    Claim_Extractor -.->|No Tool Access / Read-Only| Orchestrator
+    
+    Orchestrator -->|2. Transmit Extracted Claims| Plan_Generator
+    Plan_Generator -.->|No Tool Access / Read-Only| Orchestrator
+
+    Orchestrator -->|3. Validate Plan via Guard| State_Guard
+    State_Guard -->|4. Orchestrator Alone Invokes Execution| Docker_API
+    
+    Docker_API -->|5. Spin Up Container| Container
+    Container --- Net_Guard
+    Container --- User_Guard
+
+    Container -->|6. Return Exit Code & Output| Orchestrator
+
+    Orchestrator -->|7. If Failure: Transmit Log & Diff| Repair_Agent
+    Repair_Agent -.->|Cannot Execute Code Directly| Orchestrator
+    Orchestrator -->|8. Re-invoke Execution via Orchestrator| Docker_API
