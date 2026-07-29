@@ -34,7 +34,7 @@ export function UtilityBar() {
           Status
         </Link>
         <a
-          href="https://github.com/search?q=verdict+autonomous+ai+evaluation&type=repositories"
+          href="https://github.com/ritesh123malik/project-verdict"
           target="_blank"
           rel="noopener noreferrer"
           className="hover:underline focus:outline-none min-h-[44px] min-w-[44px] inline-flex items-center"
